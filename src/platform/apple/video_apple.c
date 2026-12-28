@@ -53,6 +53,15 @@ static struct {
   void (*render_free)(mpv_render_context *);
 #endif
 } M;
+/* From betterstremio/origin pull request #659 (nesgarbo): OpenGL ES has no texture format mpv can use for a 10-bit
+   picture (HDR, most HEVC films): every frame fails and mpv paints the screen blue while the sound plays on. So an
+   Apple TV copies the decoder's pictures to memory first; an iPhone only once a frame has failed (video_pump). */
+#define HWDEC_COPY "videotoolbox-copy"
+#if TARGET_OS_TV
+static const char *hwdec = HWDEC_COPY;
+#else
+static const char *hwdec = "auto-safe";
+#endif
 static mpv_handle *H;
 static mpv_render_context *RC;
 static atomic_int loaderState; /* 0 waiting, 1 loading, 2 ready, -1 failed */
@@ -285,7 +294,7 @@ static void *loader(void *a) {
   opt(h, "keep-open", "yes");
   opt(h, "audio-display", "no");
   opt(h, "vo", "libmpv"); /* frames go to the render context made on the drawing thread (ready) */
-  opt(h, "hwdec", "auto-safe"); /* (VideoToolbox) */
+  opt(h, "hwdec", hwdec);
   opt(h, "gpu-shader-cache-dir", cache);
   opt(h, "tone-mapping", "bt.2390"); /* HDR shown on an SDR screen (the app reports no HDR yet) */
 #if SB_PIP
@@ -882,7 +891,7 @@ int pip_engine(int on) {
     M.render_set_update_callback(RC, cpu_update, NULL);
     glWanted = 0;
     cpuOn = 1;
-    set_str("hwdec", "videotoolbox-copy"); /* (its pictures in memory the CPU reads; without VideoToolbox, the CPU) */
+    set_str("hwdec", HWDEC_COPY); /* (its pictures in memory the CPU reads; without VideoToolbox, the CPU) */
     set_str("vid", "auto");
     return 1;
   }
@@ -938,7 +947,7 @@ static void gl_again(void) {
   glWanted = 0;
   if (!gl_context())
     return;
-  set_str("hwdec", "auto-safe");
+  set_str("hwdec", hwdec);
   set_str("vid", "auto");
 }
 #endif
@@ -1260,6 +1269,12 @@ void video_pump(void) {
     case MPV_EVENT_LOG_MESSAGE: {
       mpv_event_log_message *l = e->data;
       fprintf(stderr, "[mpv] %s: %s", l->prefix, log_player_message(l->text));
+      if (strcmp(hwdec, HWDEC_COPY) && (strstr(l->text, "Mapping hardware decoded surface failed") ||
+                                        strstr(l->text, "Initializing texture for hardware decoding failed"))) {
+        hwdec = HWDEC_COPY; /* (for the rest of this run) */
+        set_str("hwdec", hwdec);
+        fprintf(stderr, "[video] the decoder's pictures cannot be drawn as they are: copied from now on\n");
+      }
       break;
     }
     default:

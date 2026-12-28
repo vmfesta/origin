@@ -1,0 +1,25 @@
+# Builds the Apple TV IPA on a GitHub-hosted Mac and keeps it as a download of the run. Uses no secrets.
+name: Apple TV IPA
+on:
+  push:
+    branches: [apple-tv]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tvos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
+      - run: bash tools/ci/keys.sh
+      - run: bash tools/apple/build-deps.sh tvos
+      - run: OUT="$RUNNER_TEMP/dist" bash packaging/tvos/pack.sh --clean
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple-tv-ipa
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
