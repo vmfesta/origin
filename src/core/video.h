@@ -10,6 +10,16 @@ typedef struct {
 } VidTrack; /* codec: as the platform names it ("dts", "ac3", "eac3"...), "" unknown */
 int video_init(const char *appId);
 void video_load(const char *url); /* starts loading and playing */
+/* said just before a load of the film itself (not a trailer): endless, a live channel or an HLS address; label, what the
+   stream's addon wrote of it. An Apple TV picks the player that has HDR and Dolby Vision by it */
+#if SB_AETHER
+void video_film_hint(int endless, const char *label);
+#else
+static inline void video_film_hint(int endless, const char *label) {
+  (void)endless;
+  (void)label;
+}
+#endif
 /* how far the next loads read ahead, in seconds (0: the player's standard); only a desktop's player takes it (#44) */
 void video_buffer_ahead(int secs);
 int video_load_at(const char *url,

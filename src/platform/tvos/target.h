@@ -19,6 +19,7 @@
 #define SB_LIVE_FROM 1 /* video_live_from (core/video.h) */
 #define SB_GL_ES 1
 #define SB_VIDEO_UNDER 1 /* the video is a texture put under each finished frame (video_apple.c) */
+#define SB_AETHER 1 /* HDR and Dolby Vision films through AetherEngine (video_tvos.m) */
 #define SB_TV_PACER 1 /* the frame loop's own pacing */
 #define SB_VSYNC_DEFAULT 1 /* the display link */
 #define SB_TV_IDLE 1 /* a Home left alone draws every 33 ms (main.c) */

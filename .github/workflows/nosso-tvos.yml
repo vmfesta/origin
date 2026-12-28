@@ -4,6 +4,9 @@ on:
   push:
     branches: [apple-tv]
   workflow_dispatch:
+concurrency:
+  group: apple-tv-ipa
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -21,6 +24,13 @@ jobs:
           persist-credentials: false
       - run: if [ -d /Applications/Xcode_26.3.app ]; then sudo xcode-select -s /Applications/Xcode_26.3.app; fi; xcodebuild -version
       - run: bash tools/ci/keys.sh
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/ibuild/tvos
+            ~/ibuild/src
+          key: ibuild-tv-${{ hashFiles('tools/native-versions.sh', 'tools/apple/build-deps.sh', 'tools/apple/sdl-uiscene.patch') }}
+      - run: bash tools/apple/build-aether.sh
       - run: bash tools/apple/build-deps.sh tvos
       - run: OUT="$RUNNER_TEMP/dist" bash packaging/tvos/pack.sh --clean
       - uses: actions/upload-artifact@v4

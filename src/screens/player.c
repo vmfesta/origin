@@ -690,6 +690,11 @@ static int aud_delay(void) {
    standard way */
 static void pl_buffer(void) {
   video_buffer_ahead(P.isTrailer ? 0 : atoi(store_get("bufferAhead", "0")));
+  if (!P.isTrailer) {
+    char label[1400];
+    snprintf(label, sizeof label, "%s %s", P.sname, P.st.filename);
+    video_film_hint(P.isHls || P.liveCh, label);
+  }
 #if SB_AUDIO_DELAY
   video_set_audio_delay(aud_delay());
 #endif

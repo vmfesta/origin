@@ -7,6 +7,9 @@
    loaded on a background thread 1.2 s after the start, sooner if a video is asked for, so the start never waits for it.
    Every call into mpv here is asynchronous except the drawing; what mpv knows arrives as events and observed
    properties, read once a frame in video_pump. */
+#if SB_AETHER
+#include "platform/tvos/video_mpv_names.h"
+#endif
 #include "core/video.h"
 #include "core/logurl.h"
 #include "ui/gfx.h"

@@ -21,12 +21,21 @@ rm -rf "$P"; mkdir -p "$A/Frameworks" "$OUT"
 cp "$B/Origin" "$A/Origin"
 strip -x "$A/Origin"
 cp "$IBS"/Frameworks/*.dylib "$A/Frameworks/"
+# AetherEngine (HDR10, HDR10+, HLG, Dolby Vision; tools/apple/build-aether.sh): its frameworks, and the resource bundle it
+# looks for beside the binary. Without it (the simulator, a build that skipped it) libmpv plays every film
+if [ "$TVOS_SLICE" = device ]; then
+  if [ -d "$IB/aether/OriginAether.framework" ]; then
+    cp -R "$IB"/aether/*.framework "$A/Frameworks/"
+    cp -R "$IB"/aether/*.bundle "$A/"
+  else echo "::warning::no $IB/aether: this package has no HDR player"; fi
+fi
 
 # what the app reads: assets, its version (update.c: appinfo.json beside the assets), the licences
 python3 "$ROOT/tools/i18n-check.py" --stage-assets "$A/assets"
 printf '{\n  "id": "%s",\n  "version": "%s",\n  "title": "Origin"\n}\n' "$APPID" "$V" > "$A/appinfo.json"
 L="$A/licenses"; cp -R "$ROOT/third_party/licenses" "$L"
 rm -rf "$L/dovi" "$L/mingw-w64-runtime-copyright.txt" "$L/mpv-SOURCE.txt" "$L/mpv-macos-SOURCE.txt" "$L/mpv-ios-SOURCE.txt"; cp "$ROOT/LICENSE" "$L/Origin-GPL-3.0.txt"
+[ ! -f "$IB/aether/AetherEngine-LICENSE.txt" ] || [ "$TVOS_SLICE" != device ] || cp "$IB/aether/AetherEngine-LICENSE.txt" "$L/"
 
 PLATFORM=AppleTVOS; [ "$TVOS_SLICE" = simulator ] && PLATFORM=AppleTVSimulator
 sed -e "s/@VERSION@/$V/g" -e "s/@APPID@/$APPID/g" -e "s/@PLATFORM@/$PLATFORM/g" "$ROOT/packaging/tvos/Info.plist" > "$A/Info.plist"
@@ -41,12 +50,12 @@ xcrun actool "$ROOT/packaging/tvos/Assets.xcassets" --platform "$(echo "$PLATFOR
 /usr/libexec/PlistBuddy -c "Merge $IC/icon.plist" "$A/Info.plist"
 
 # signed ad hoc, the library first
-for f in "$A"/Frameworks/*.dylib; do codesign --force --sign - --timestamp=none "$f"; done
+for f in "$A"/Frameworks/*; do codesign --force --sign - --timestamp=none "$f"; done
 codesign --force --sign - --timestamp=none "$A"
 codesign --verify --strict --deep "$A"
 
 # nothing outside the app or the system may be named in a library's links
-for f in "$A/Origin" "$A"/Frameworks/*.dylib; do
+for f in "$A/Origin" "$A"/Frameworks/*.dylib $(for d in "$A"/Frameworks/*.framework; do [ -d "$d" ] && echo "$d/$(basename "$d" .framework)"; done); do
   if otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@loader_path/|@executable_path/)'; then
     echo "STOPPED: $(basename "$f") links a library outside the app"; exit 1
   fi
